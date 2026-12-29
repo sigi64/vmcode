@@ -87,6 +87,10 @@ settings:
 "workbench.editorAssociations": { "*.md": "vscode.markdown.preview.editor" }
 ```
 
+## Contributing
+
+Pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 [MIT](LICENSE)
