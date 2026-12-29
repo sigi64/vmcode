@@ -127,8 +127,8 @@ mod tests {
 
     #[test]
     fn survives_the_wire_and_becomes_a_uri() {
-        let argument = format!("{}/src/main.rs:7", env!("CARGO_MANIFEST_DIR"));
-        let request = Request::from_argument(&argument).expect("BUG: file exists");
+        // Cargo runs tests in the package directory.
+        let request = Request::from_argument("src/main.rs:7").expect("BUG: file exists");
         assert_eq!(
             Request::decode(&request.encode()).expect("BUG: valid"),
             request
