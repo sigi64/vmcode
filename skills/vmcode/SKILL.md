@@ -1,6 +1,6 @@
 ---
 name: vmcode
-description: Use as the last step whenever you write a Markdown document for the user (review, plan, report, analysis, design, notes they asked for) - open the finished file on their desktop with `vmcode FILE`, without being asked. Also use when the user asks to open or show a file, line or folder in VS Code. Not for source code edits.
+description: Open a file, line or folder of this VM in VS Code on the user's desktop with `vmcode FILE`. Use only when the user asks to open or show something in VS Code or on their desktop. Never open anything on your own, not even a document you have just written for them.
 ---
 
 # Open files on the user's desktop
@@ -17,26 +17,22 @@ vmcode --on laptop plan.md    # on a certain desktop, only if the user names it
 
 ## When to open something
 
-Without being asked, open a document that you wrote for the user to read, once,
-when it is finished. Then name its path in your reply as usual.
+Only when the user asks for it. Every call takes over the user's screen, so
+finishing a document, a review or a code change is no reason to open it: name
+its path in your reply instead.
 
-Open other things only when the user asks. In particular, do not open:
-
-- source code, configuration or logs that you changed or read,
-- drafts, notes to yourself and files for other agents,
-- the same document again after small edits; VS Code reloads it by itself,
-- a whole set of files; open the one to start with and list the others.
+A request covers what it names, once. "Write the plan and open it" means that
+one plan; do not open later versions or other files because of it. When the
+request fits many files, open the one to start with and list the others.
 
 If you are a subagent, do not open anything. Report the path to the agent that
 started you.
 
-Every call takes the user's screen, so when in doubt, only name the path.
-
 ## When it fails
 
 `vmcode` exits with 0 and prints the desktop on which it started VS Code. It
-picks the desktop where the user works by itself; `vmcode --desktops` lists the connected ones. Never use
-`--ask`, it waits for a person at a menu. Otherwise:
+picks the desktop where the user works by itself; `vmcode --desktops` lists the
+connected ones. Never use `--ask`, it waits for a person at a menu. Otherwise:
 
 - `no desktop is connected`: every desktop is off or offline. Tell the user
   the path and go on. Do not retry in a loop and do not try to repair it.

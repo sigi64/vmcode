@@ -77,8 +77,8 @@ journalctl --user -u vmcode -f
 ## Coding agents
 
 `install.sh` also installs a [skill](skills/vmcode/SKILL.md) for agents on the
-VM, such as Claude Code and Codex, into `~/.agents/skills`. They open the
-documents they write for you, and any file you ask for.
+VM, such as Claude Code and Codex, into `~/.agents/skills`. They open
+a file or folder when you ask for it, never on their own.
 
 VS Code shows Markdown files as text. To see them rendered, add this to its
 settings:
