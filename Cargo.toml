@@ -1,0 +1,13 @@
+[package]
+name = "vmcode"
+version = "0.1.0"
+edition = "2024"
+description = "Fuzzy-find a git worktree on a remote machine and open it in VS Code"
+license = "MIT"
+repository = "https://github.com/sigi64/vmcode"
+publish = false
+
+[dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+toml = "0.9"

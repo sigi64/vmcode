@@ -1,0 +1,22 @@
+# vmcode configuration: ~/.config/vmcode/config.toml
+
+# SSH host, as named in ~/.ssh/config.
+host = "my-vm"
+
+# Remote directories searched for git repositories and their worktrees.
+# A project is named by its path below the first root that contains it, so
+# ~/work/shop/api is "shop/api" and ~/foo is "foo".
+roots = ["~/work", "~"]
+
+# Extra remote folders to offer even though they are not git repositories.
+# Globs are allowed.
+folders = ["~/notes"]
+
+# Directory names never searched. Hidden directories are always skipped.
+exclude = ["node_modules", "target"]
+
+# How deep below each root to search.
+max_depth = 7
+
+# Branches left out of the tree (vmcode --tree). Globs are allowed.
+hidden_branches = ["backup/*"]
