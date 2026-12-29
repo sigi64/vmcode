@@ -33,9 +33,10 @@ Every call takes the user's screen, so when in doubt, only name the path.
 
 ## When it fails
 
-`vmcode` prints nothing and exits with 0 when VS Code was started. Otherwise:
+`vmcode` exits with 0 and prints the desktop on which it started VS Code. It
+picks the desktop where the user works by itself. Otherwise:
 
-- `the desktop is not connected`: the desktop is off or offline. Tell the user
+- `no desktop is connected`: every desktop is off or offline. Tell the user
   the path and go on. Do not retry in a loop and do not try to repair it.
 - `cannot open ...`: the path does not exist; check it.
 

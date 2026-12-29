@@ -1,5 +1,6 @@
 //! The desktop side: keep a relay running on the VM and open what it asks for.
 
+use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 use std::thread::sleep;
@@ -8,7 +9,8 @@ use std::time::Duration;
 use anyhow::{Context, Result, ensure};
 
 use crate::config::Config;
-use crate::relay::{OK, READY};
+use crate::presence::Presence;
+use crate::relay::{OK, PRESENCE, READY};
 use crate::request::Request;
 
 const MIN_DELAY: Duration = Duration::from_secs(2);
@@ -41,7 +43,11 @@ fn connection(config: &Config, connected: &mut bool) -> Result<()> {
             "-o",
             "ServerAliveCountMax=3",
         ])
-        .args([&config.host, "exec ~/.local/bin/vmcode --relay"])
+        .arg(&config.host)
+        .arg(format!(
+            "exec ~/.local/bin/vmcode --relay {}",
+            desktop_name()?
+        ))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -70,6 +76,10 @@ fn serve(
             eprintln!("connected to {}", config.host);
             continue;
         }
+        if line == PRESENCE {
+            writeln!(answers, "{}", Presence::local().encode())?;
+            continue;
+        }
         let answer = match Request::decode(&line).and_then(|request| open(config, &request)) {
             Ok(()) => OK.to_owned(),
             Err(error) => format!("{error:#}").replace('\n', " "),
@@ -78,6 +88,13 @@ fn serve(
         writeln!(answers, "{answer}")?;
     }
     Ok(())
+}
+
+/// Host name of this machine, safe for a shell and a file name.
+fn desktop_name() -> Result<String> {
+    let name = fs::read_to_string("/proc/sys/kernel/hostname")?;
+    let safe = |c: char| if c.is_ascii_alphanumeric() { c } else { '-' };
+    Ok(name.trim().chars().map(safe).collect())
 }
 
 fn open(config: &Config, request: &Request) -> Result<()> {

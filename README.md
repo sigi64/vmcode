@@ -43,10 +43,25 @@ vmcode src/main.rs:42   # file, optionally with line and column
 ```
 
 The user service `vmcode.service` on the desktop keeps one SSH connection to
-the VM and runs `vmcode --relay` at its other end. The relay listens on
-`~/.cache/vmcode/relay.sock` on the VM; no network port is opened anywhere. The
+the VM and runs `vmcode --relay` at its other end. The relay listens on a socket
+in `~/.cache/vmcode/desktops` on the VM; no network port is opened anywhere. The
 VM sends only a path. The desktop fills in the host and the VS Code command, so
 the VM can open its own files and folders and nothing else.
+
+### Several desktops
+
+When more desktops are connected, the file opens on the one where you work. The
+VM asks each of them for the time since the last key press or mouse move and
+whether the screen is locked, and takes the unlocked one with the latest input.
+A desktop that is off or asleep does not answer and is left out. This needs
+GNOME; an unlocked desktop without it comes after those with a known idle time.
+
+```bash
+vmcode --desktops             # on the VM: who is connected, the chosen one first
+./install.sh other-desktop    # also installs or updates desktops over SSH
+```
+
+### Problems
 
 ```bash
 systemctl --user status vmcode

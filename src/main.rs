@@ -1,6 +1,7 @@
 //! Fuzzy-find a git worktree on a remote machine and open it in VS Code.
 
 mod config;
+mod presence;
 mod relay;
 mod remote;
 mod request;
@@ -34,8 +35,11 @@ The original checkout of a project is the worktree called \"main\".
   -h, --help          show this help
 
 On the VM: vmcode [FILE[:LINE[:COLUMN]] | FOLDER]...
-Opens the paths, or the current folder, in VS Code on the desktop. The desktop
-must run the vmcode service (vmcode --service).
+Opens the paths, or the current folder, in VS Code on the desktop where you
+work: the unlocked one with the latest input. Every desktop must run the vmcode
+service (vmcode --service).
+
+  -l, --desktops      list the connected desktops, the chosen one first
 
 Configuration: ~/.config/vmcode/config.toml (created on the first run)";
 
@@ -66,7 +70,7 @@ fn run() -> Result<ExitCode> {
         // Internal: started on the VM by the service.
         Some("--relay") => {
             config::mark_vm()?;
-            relay::serve()?;
+            relay::serve(args.get(1).copied().unwrap_or("desktop"))?;
             return Ok(ExitCode::SUCCESS);
         }
         _ if config::inside_vm()? => {
@@ -131,6 +135,12 @@ fn run() -> Result<ExitCode> {
 
 /// On the VM: open the paths, or the current folder, on the desktop.
 fn open_on_desktop(args: &[&str]) -> Result<ExitCode> {
+    if let ["-l" | "--desktops"] = args {
+        for desktop in relay::desktops()? {
+            println!("{}: {}", desktop.name, desktop.presence);
+        }
+        return Ok(ExitCode::SUCCESS);
+    }
     if let Some(option) = args.iter().find(|arg| arg.starts_with('-')) {
         bail!("option {option} is not available on the VM\n\n{USAGE}");
     }
@@ -139,9 +149,14 @@ fn open_on_desktop(args: &[&str]) -> Result<ExitCode> {
         .iter()
         .map(|path| Request::from_argument(path))
         .collect::<Result<_>>()?;
+    let desktops = relay::desktops()?;
+    let desktop = desktops
+        .first()
+        .context("no desktop is connected, is the vmcode service running there?")?;
     for request in &requests {
-        relay::send(request)?;
+        desktop.open(request)?;
     }
+    println!("Opened on {}", desktop.name);
     Ok(ExitCode::SUCCESS)
 }
 
