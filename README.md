@@ -5,6 +5,8 @@
 Fuzzy-find a git worktree on a remote machine and open it in VS Code
 (Remote SSH), or open a file on the local desktop from a shell on that machine.
 
+![Menu of the worktrees on the remote machine](docs/menu.png)
+
 Needs Linux on both sides: `ssh`, `fzf`, `code` with the Remote SSH extension
 and a systemd user session on the desktop, `git`, `bash` and `cargo` on the
 remote machine. SSH has to log in without a password prompt.
@@ -15,6 +17,8 @@ vmcode webshop                # menu of the project's worktrees
 vmcode webshop checkout       # a single match opens directly
 vmcode -t webshop             # tree: which branch is stacked on which
 ```
+
+![Tree of stacked branches](docs/tree.png)
 
 In the tree a branch sits below the branch it is based on. `●` marks branches
 with a worktree, `+3` counts the commits on top of the parent. The tree follows
