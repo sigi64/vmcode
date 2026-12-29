@@ -95,7 +95,7 @@ fn pick(entries: &[Entry], indices: &[usize]) -> Vec<Entry> {
 }
 
 /// Run fzf over the lines and return the indices of the lines it printed.
-fn fzf(lines: impl Iterator<Item = String>, args: &[&str]) -> Result<Vec<usize>> {
+pub fn fzf(lines: impl Iterator<Item = String>, args: &[&str]) -> Result<Vec<usize>> {
     // The index is a hidden first field, neither shown nor searched.
     let input: String = lines
         .enumerate()

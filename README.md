@@ -56,7 +56,13 @@ whether the screen is locked, and takes the unlocked one with the latest input.
 A desktop that is off or asleep does not answer and is left out. This needs
 GNOME; an unlocked desktop without it comes after those with a known idle time.
 
+In a terminal, `vmcode` shows a menu when the choice is not clear: two desktops
+were used within the last 30 seconds, or none within 5 minutes. Agents and
+scripts are never asked.
+
 ```bash
+vmcode --ask plan.md          # on the VM: pick the desktop from a menu
+vmcode --on laptop plan.md    # on the VM: a part of the name is enough
 vmcode --desktops             # on the VM: who is connected, the chosen one first
 ./install.sh other-desktop    # also installs or updates desktops over SSH
 ```

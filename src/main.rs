@@ -1,5 +1,6 @@
 //! Fuzzy-find a git worktree on a remote machine and open it in VS Code.
 
+mod client;
 mod config;
 mod presence;
 mod relay;
@@ -18,7 +19,6 @@ use anyhow::{Context, Result, bail};
 
 use config::Config;
 use remote::Entry;
-use request::Request;
 
 const USAGE: &str = "\
 Usage: vmcode [-n] [PROJECT [WORKTREE]]
@@ -39,6 +39,8 @@ Opens the paths, or the current folder, in VS Code on the desktop where you
 work: the unlocked one with the latest input. Every desktop must run the vmcode
 service (vmcode --service).
 
+  -a, --ask           ask where to open; done anyway when it is not clear
+  -o, --on DESKTOP    open on this desktop, a part of its name is enough
   -l, --desktops      list the connected desktops, the chosen one first
 
 Configuration: ~/.config/vmcode/config.toml (created on the first run)";
@@ -74,7 +76,7 @@ fn run() -> Result<ExitCode> {
             return Ok(ExitCode::SUCCESS);
         }
         _ if config::inside_vm()? => {
-            return open_on_desktop(&args);
+            return client::run(&args);
         }
         // Internal options of the completion script.
         Some("--complete-projects") => {
@@ -131,33 +133,6 @@ fn run() -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     open(&config, &entry)
-}
-
-/// On the VM: open the paths, or the current folder, on the desktop.
-fn open_on_desktop(args: &[&str]) -> Result<ExitCode> {
-    if let ["-l" | "--desktops"] = args {
-        for desktop in relay::desktops()? {
-            println!("{}: {}", desktop.name, desktop.presence);
-        }
-        return Ok(ExitCode::SUCCESS);
-    }
-    if let Some(option) = args.iter().find(|arg| arg.starts_with('-')) {
-        bail!("option {option} is not available on the VM\n\n{USAGE}");
-    }
-    let paths = if args.is_empty() { &["."] } else { args };
-    let requests: Vec<_> = paths
-        .iter()
-        .map(|path| Request::from_argument(path))
-        .collect::<Result<_>>()?;
-    let desktops = relay::desktops()?;
-    let desktop = desktops
-        .first()
-        .context("no desktop is connected, is the vmcode service running there?")?;
-    for request in &requests {
-        desktop.open(request)?;
-    }
-    println!("Opened on {}", desktop.name);
-    Ok(ExitCode::SUCCESS)
 }
 
 /// The only entry, or the one picked in the menu; `None` when cancelled.
