@@ -1,5 +1,7 @@
 # vmcode
 
+[![CI](https://github.com/sigi64/vmcode/actions/workflows/ci.yml/badge.svg)](https://github.com/sigi64/vmcode/actions/workflows/ci.yml)
+
 Fuzzy-find a git worktree on a remote machine and open it in VS Code
 (Remote SSH), or open a file on the local desktop from a shell on that machine.
 
