@@ -1,5 +1,6 @@
 //! Fuzzy-find a git worktree on a remote machine and open it in VS Code.
 
+mod cli;
 mod client;
 mod config;
 mod presence;
@@ -17,33 +18,10 @@ use std::{env, io::IsTerminal, iter};
 
 use anyhow::{Context, Result, bail};
 
+use clap::Parser;
+use cli::{DesktopCli, VmCli};
 use config::Config;
 use remote::Entry;
-
-const USAGE: &str = "\
-Usage: vmcode [-n] [PROJECT [WORKTREE]]
-       vmcode [-n] -t [PROJECT]
-
-Fuzzy-find a git worktree on the remote host and open it in VS Code.
-A single match opens directly, several matches open a menu (arrows, Enter).
-The original checkout of a project is the worktree called \"main\".
-
-  -n, --print         print the remote path instead of opening VS Code
-  -t, --tree          show which branch is stacked on which, pick one to open
-                      (with -n only print the tree)
-      --completion    print the bash completion script
-  -h, --help          show this help
-
-On the VM: vmcode [FILE[:LINE[:COLUMN]] | FOLDER]...
-Opens the paths, or the current folder, in VS Code on the desktop where you
-work: the unlocked one with the latest input. Every desktop must run the vmcode
-service (vmcode --service).
-
-  -a, --ask           ask where to open; done anyway when it is not clear
-  -o, --on DESKTOP    open on this desktop, a part of its name is enough
-  -l, --desktops      list the connected desktops, the chosen one first
-
-Configuration: ~/.config/vmcode/config.toml (created on the first run)";
 
 fn main() -> ExitCode {
     match run() {
@@ -56,79 +34,66 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<ExitCode> {
-    let args: Vec<String> = env::args().skip(1).collect();
-    let mut args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let (mut print, mut tree) = (false, false);
-    match args.first().copied() {
-        Some("-h" | "--help") => {
-            println!("{USAGE}");
-            return Ok(ExitCode::SUCCESS);
-        }
-        Some("--completion") => {
-            print!("{}", include_str!("completion.bash"));
-            return Ok(ExitCode::SUCCESS);
-        }
-        Some("--service") => service::run(&Config::load()?),
-        // Internal: started on the VM by the service.
-        Some("--relay") => {
-            config::mark_vm()?;
-            relay::serve(args.get(1).copied().unwrap_or("desktop"))?;
-            return Ok(ExitCode::SUCCESS);
-        }
-        _ if config::inside_vm()? => {
-            return client::run(&args);
-        }
-        // Internal options of the completion script.
-        Some("--complete-projects") => {
-            print_unique(for_completion()?, |entry| &entry.project);
-            return Ok(ExitCode::SUCCESS);
-        }
-        Some("--complete-worktrees") => {
-            let project = args.get(1).copied().unwrap_or_default();
-            let entries = select::by_project(for_completion()?, project)?;
-            print_unique(entries, |entry| &entry.worktree);
-            return Ok(ExitCode::SUCCESS);
-        }
-        Some("--refresh") => {
-            remote::fetch(&Config::load()?)?;
-            return Ok(ExitCode::SUCCESS);
-        }
-        _ => {}
+    if config::inside_vm()? {
+        let cli = VmCli::parse();
+        return match &cli.relay {
+            Some(desktop) => serve_desktop(desktop),
+            None => client::run(&cli),
+        };
     }
-    while let Some(option) = args.first() {
-        match *option {
-            "-n" | "--print" => print = true,
-            "-t" | "--tree" => tree = true,
-            _ => break,
-        }
-        args.remove(0);
+    let cli = DesktopCli::parse();
+    if let Some(desktop) = &cli.relay {
+        // The first connection to a new VM.
+        config::mark_vm()?;
+        return serve_desktop(desktop);
     }
-    if args.len() > if tree { 1 } else { 2 } || args.iter().any(|arg| arg.starts_with('-')) {
-        bail!("invalid arguments\n\n{USAGE}");
+    if cli.service {
+        service::run(&Config::load()?);
     }
+    if cli.completion {
+        print!("{}", include_str!("completion.bash"));
+    } else if cli.complete_projects {
+        print_unique(for_completion()?, |entry| &entry.project);
+    } else if let Some(project) = &cli.complete_worktrees {
+        let entries = select::by_project(for_completion()?, project)?;
+        print_unique(entries, |entry| &entry.worktree);
+    } else if cli.refresh {
+        remote::fetch(&Config::load()?)?;
+    } else {
+        return find(&cli);
+    }
+    Ok(ExitCode::SUCCESS)
+}
 
+fn serve_desktop(desktop: &str) -> Result<ExitCode> {
+    relay::serve(desktop)?;
+    Ok(ExitCode::SUCCESS)
+}
+
+/// Find a worktree and open it.
+fn find(cli: &DesktopCli) -> Result<ExitCode> {
     let config = Config::load()?;
     let mut entries = remote::fetch(&config)?;
-    if let Some(project) = args.first() {
+    if let Some(project) = &cli.project {
         entries = select::by_project(entries, project)?;
     }
-    if tree {
+    if cli.tree {
         // Every repository has exactly one main checkout.
         let all = entries.clone();
         entries.retain(|entry| entry.worktree == "main" && entry.branch != "(folder)");
-        let Some(project) = choose(&entries, &config, &args)? else {
+        let Some(project) = choose(&entries, &config, cli)? else {
             return Ok(ExitCode::from(130));
         };
-        return show_tree(&config, &all, &project, print);
+        return show_tree(&config, &all, &project, cli.print);
     }
-    if let Some(worktree) = args.get(1) {
+    if let Some(worktree) = &cli.worktree {
         entries = select::by_worktree(entries, worktree)?;
     }
-    let Some(entry) = choose(&entries, &config, &args)? else {
+    let Some(entry) = choose(&entries, &config, cli)? else {
         return Ok(ExitCode::from(130));
     };
 
-    if print {
+    if cli.print {
         println!("{}", entry.path);
         return Ok(ExitCode::SUCCESS);
     }
@@ -136,9 +101,13 @@ fn run() -> Result<ExitCode> {
 }
 
 /// The only entry, or the one picked in the menu; `None` when cancelled.
-fn choose(entries: &[Entry], config: &Config, args: &[&str]) -> Result<Option<Entry>> {
+fn choose(entries: &[Entry], config: &Config, cli: &DesktopCli) -> Result<Option<Entry>> {
     match entries {
-        [] => bail!("nothing on {} matches: {}", config.host, args.join(" ")),
+        [] => {
+            let words = [cli.project.as_deref(), cli.worktree.as_deref()];
+            let words: Vec<_> = words.into_iter().flatten().collect();
+            bail!("nothing on {} matches: {}", config.host, words.join(" "))
+        }
         [entry] => Ok(Some(entry.clone())),
         _ => select::menu(entries, &config.host),
     }

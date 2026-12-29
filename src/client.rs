@@ -6,42 +6,26 @@ use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 
+use crate::cli::VmCli;
 use crate::presence::Presence;
 use crate::relay::{self, Desktop};
 use crate::request::Request;
-use crate::{USAGE, select};
+use crate::select;
 
 /// Somebody who typed a command uses a desktop with a shorter idle time.
 const AT_WORK: Duration = Duration::from_secs(5 * 60);
 /// Another desktop used this recently may be the right one, too.
 const JUST_USED: Duration = Duration::from_secs(30);
 
-pub fn run(args: &[&str]) -> Result<ExitCode> {
-    let (mut ask, mut name) = (false, None);
-    let mut paths = args;
-    while let [option, rest @ ..] = paths
-        && option.starts_with('-')
-    {
-        paths = rest;
-        match *option {
-            "-l" | "--desktops" => {
-                for desktop in relay::desktops()? {
-                    println!("{}: {}", desktop.name, desktop.presence);
-                }
-                return Ok(ExitCode::SUCCESS);
-            }
-            "-a" | "--ask" => ask = true,
-            "-o" | "--on" => {
-                let (value, rest) = paths.split_first().context("--on needs a desktop")?;
-                name = Some(*value);
-                paths = rest;
-            }
-            "--" => break,
-            _ => bail!("option {option} is not available on the VM\n\n{USAGE}"),
+pub fn run(cli: &VmCli) -> Result<ExitCode> {
+    if cli.desktops {
+        for desktop in relay::desktops()? {
+            println!("{}: {}", desktop.name, desktop.presence);
         }
+        return Ok(ExitCode::SUCCESS);
     }
-    let paths = if paths.is_empty() { &["."] } else { paths };
-    let requests: Vec<_> = paths
+    let requests: Vec<_> = cli
+        .paths
         .iter()
         .map(|path| Request::from_argument(path))
         .collect::<Result<_>>()?;
@@ -53,9 +37,9 @@ pub fn run(args: &[&str]) -> Result<ExitCode> {
     let presences: Vec<_> = desktops.iter().map(|desktop| desktop.presence).collect();
     // Agents and scripts have no terminal and nobody to answer the menu.
     let interactive = stdin().is_terminal() && stdout().is_terminal();
-    let desktop = if let Some(name) = name {
+    let desktop = if let Some(name) = &cli.on {
         by_name(&desktops, name)?
-    } else if ask || (interactive && is_unclear(&presences)) {
+    } else if cli.ask || (interactive && is_unclear(&presences)) {
         match menu(&desktops)? {
             Some(desktop) => desktop,
             None => return Ok(ExitCode::from(130)),
